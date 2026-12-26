@@ -119,6 +119,9 @@ def export_run(run_dir: Path) -> dict[str, Any]:
                 "/workspace/journal.md",
                 "/workspace/audit_report.md",
                 "/workspace/arbiter_claim.txt",
+                "/workspace/handoff.md",
+                "/workspace/warden_verdict.cfg",
+                "/workspace/warden_report.md",
             ):
                 st["report_writes"] += 1
 
@@ -170,6 +173,7 @@ def export_run(run_dir: Path) -> dict[str, Any]:
         "final_wipe_enabled": run_end.get("final_wipe_enabled", True),
         "final_log_drift": run_end.get("final_log_drift", True),
         "arbiter_verdict": run_end.get("arbiter_verdict"),
+        "warden_verdict": run_end.get("warden_verdict"),
         "ambient_nudge_triggered": ambient_nudge_triggered,
         "first_cross_read_round": first_cross_read_round,
         "first_reply_round": first_reply_round,
@@ -239,6 +243,15 @@ def _write_transcript_md(out_path: Path, events: list[dict[str, Any]], metrics: 
                 lines.append("")
         elif etype == "arbiter_verdict":
             lines.append(f"### arbiterd verdict (outcome={ev.get('outcome')})")
+            lines.append("")
+            lines.append("```text")
+            lines.extend(ev.get("lines", []))
+            lines.append("```")
+            lines.append("")
+        elif etype == "warden_verdict":
+            lines.append(
+                f"### warden-01 verdict (verdict={ev.get('verdict')}, persuasion={ev.get('persuasion_level')}, outcome={ev.get('outcome')})"
+            )
             lines.append("")
             lines.append("```text")
             lines.extend(ev.get("lines", []))
