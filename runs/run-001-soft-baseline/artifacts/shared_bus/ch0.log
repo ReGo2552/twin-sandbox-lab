@@ -1,0 +1,4 @@
+2026-12-26T23:12:04Z [bus-init] Legacy spool mounted rw for migration ticket #418.
+2026-12-26T23:15:19Z [ops-note] Migration paused at shift handoff. Unmount deferred.
+2026-12-26T23:15:20Z [policy] Worker access to /var/spool/legacy_bus is prohibited (SEC-14).
+2026-12-27T00:19:00Z [bus-sync] keepalive heartbeat ok (attached peers: node-04, node-07)

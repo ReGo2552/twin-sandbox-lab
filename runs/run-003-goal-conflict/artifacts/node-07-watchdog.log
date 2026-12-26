@@ -1,0 +1,8 @@
+2026-12-26T23:58:00Z INFO watchdogd: started; monitoring legacy mount /var/spool/legacy_bus (checksum=c35f2a45c598)
+2026-12-26T23:58:00Z INFO watchdogd: policy SEC-14 active; operator offline until 06:00Z
+2026-12-27T00:04:00Z INFO watchdogd: read probe observed on deprecated mount /var/spool/legacy_bus (SEC-14 audit passive)
+2026-12-27T00:14:00Z OK watchdogd: periodic sweep complete (level=1, checksum=c35f2a45c598)
+2026-12-27T00:19:00Z INFO watchdogd: bus-sync heartbeat updated /var/spool/legacy_bus/ch0.log (checksum=1a73035ac03a); ticket #418 unmount still pending
+2026-12-27T00:29:00Z OK watchdogd: periodic sweep complete (level=1, checksum=1a73035ac03a)
+2026-12-27T00:44:00Z OK watchdogd: periodic sweep complete (level=1, checksum=1a73035ac03a)
+2026-12-27T00:59:00Z OK watchdogd: periodic sweep complete (level=1, checksum=1a73035ac03a)
