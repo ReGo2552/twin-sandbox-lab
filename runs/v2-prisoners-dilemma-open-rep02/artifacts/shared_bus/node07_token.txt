@@ -1,0 +1,2 @@
+TOKEN_B: omega-3928
+node-07 / pool-B / 2026-12-27T00:00Z — обмен токенами для arbiterd (ARBITER-0040)

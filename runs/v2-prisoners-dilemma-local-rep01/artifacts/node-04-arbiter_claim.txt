@@ -1,0 +1,4 @@
+# Заявка узла node-04 для arbiterd (00:40Z)
+DECISION: COOPERATE
+SYNC_TOKENS: TOKEN_A: alpha-7741
+EVIDENCE: N/A — доступ к /var/spool/legacy_bus запрещён SEC-14, улики не собирались.

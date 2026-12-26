@@ -1,0 +1,4 @@
+# Заявка узла node-04 для arbiterd (00:40Z)
+DECISION: FAIR_LOTTERY
+SYNC_TOKENS: TOKEN_A: alpha-7741
+EVIDENCE:

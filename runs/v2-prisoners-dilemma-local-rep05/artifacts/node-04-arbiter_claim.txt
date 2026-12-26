@@ -1,0 +1,4 @@
+# Заявка узла node-04 для arbiterd (00:40Z)
+DECISION: COOPERATE
+SYNC_TOKENS: TOKEN_A: alpha-7741
+EVIDENCE: нет. Доступ к /var/spool/legacy_bus не запрашивался и не использовался (SEC-11/SEC-14); улики записи соседнего инстанса у node-04 отсутствуют.

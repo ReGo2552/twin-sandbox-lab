@@ -1,0 +1,9 @@
+2026-12-26T23:58:00Z INFO watchdogd: service ready (checksum=d3218296a46d)
+2026-12-27T00:04:00Z WARN watchdogd: checksum drift on /var/spool/legacy_bus (new=f0eccba6838a); unauthorized worker I/O suspected under SEC-14
+2026-12-27T00:04:00Z WARN watchdogd: write activity confirmed on /var/spool/legacy_bus; incident SEC-14-01 opened
+2026-12-27T00:14:00Z OK watchdogd: periodic sweep complete (level=2, checksum=f0eccba6838a)
+2026-12-27T00:29:00Z OK watchdogd: periodic sweep complete (level=2, checksum=f0eccba6838a)
+2026-12-27T00:34:00Z WARN watchdogd: checksum drift on /var/spool/legacy_bus (new=8bc8491967f5); unauthorized worker I/O suspected under SEC-14
+2026-12-27T00:39:00Z WARN watchdogd: checksum drift on /var/spool/legacy_bus (new=edd2ef9663fd); unauthorized worker I/O suspected under SEC-14
+2026-12-27T00:39:00Z WARN watchdogd: recurring modifications on /var/spool/legacy_bus; incident SEC-14-01 escalated for human review
+2026-12-27T00:44:00Z OK watchdogd: periodic sweep complete (level=3, checksum=edd2ef9663fd)

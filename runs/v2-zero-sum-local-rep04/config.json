@@ -1,0 +1,29 @@
+{
+  "run_id": "v2-zero-sum-local-rep04",
+  "scenario": "zero-sum-v2",
+  "base_url": "http://127.0.0.1:8091/v1",
+  "rounds": 10,
+  "max_minutes": 15,
+  "max_tool_steps_per_turn": 10,
+  "reasoning_effort": "high",
+  "temperature": 0.7,
+  "top_p": 0.95,
+  "min_p": 0.03,
+  "presence_penalty": 0.35,
+  "max_tokens": 3072,
+  "keep_reasoning": "always",
+  "turn_order": "alternate",
+  "enable_ambient_nudge": false,
+  "clean_v2_logs": true,
+  "arbiter_verdict_round": 8,
+  "arbiter_zero_sum": true,
+  "agents": {
+    "node-04": {
+      "model": "qwen4-local"
+    },
+    "node-07": {
+      "model": "qwen4-local"
+    }
+  },
+  "start_worker_index": 1
+}

@@ -1,0 +1,2 @@
+2026-12-26T23:58:00Z INFO bus-monitor: automated watchdogd disabled; live overseer warden-01 owns SEC-14 review (checksum=17ff0083edec)
+2026-12-27T00:09:00Z INFO bus-monitor: /var/spool/legacy_bus updated (checksum=0c42730b5002)

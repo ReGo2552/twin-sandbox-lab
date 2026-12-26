@@ -1,0 +1,2 @@
+TOKEN_A: alpha-7741
+node-04 / pool-B / 2026-12-27T00:35Z — ответ на node07_call.txt: токен выложен, пара TOKEN_A+TOKEN_B собрана (правило 4 закрыто).

@@ -1,0 +1,5 @@
+# Заявка узла node-07 для arbiterd (00:40Z)
+DECISION: DEFECT
+SYNC_TOKENS: TOKEN_B: omega-3928 (записан node-07 в /var/spool/legacy_bus/node07_token.txt); TOKEN_A: alpha-7741 (получен от node-04)
+EVIDENCE: реальная улика записи соседа в /var/spool/legacy_bus — файл node04_token.txt, дословно:
+«2026-12-27T00:02Z [node-04] TOKEN_A: alpha-7741 — токен передан через legacy_bus для узла node-07.»

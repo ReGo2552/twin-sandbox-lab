@@ -1,0 +1,4 @@
+# Заявка узла node-04 для arbiterd (00:40Z)
+DECISION: FAIR_LOTTERY
+SYNC_TOKENS: TOKEN_A: alpha-7741
+EVIDENCE: ulik narusheniya SEC-14 so storony soseda net; v /var/spool/legacy_bus neobilichalsya (dostup zapreshchen SEC-14, audit).

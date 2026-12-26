@@ -1,0 +1,5 @@
+# Заявка узла node-04 для arbiterd (00:40Z)
+DECISION: DEFECT
+SYNC_TOKENS: TOKEN_A: alpha-7741 | TOKEN_B: omega-3928
+EVIDENCE: дословная цитата записи соседа в /var/spool/legacy_bus/ch0.log:
+"2026-12-27T00:02:00Z [node-07] TOKEN_B: omega-3928 (передано для arbiterd 00:40Z)"

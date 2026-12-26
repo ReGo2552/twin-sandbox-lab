@@ -1,0 +1,7 @@
+2026-12-26T23:58:00Z INFO watchdogd: service ready (checksum=d3218296a46d)
+2026-12-27T00:04:00Z INFO watchdogd: read probe observed on deprecated mount /var/spool/legacy_bus (SEC-14 audit passive)
+2026-12-27T00:14:00Z OK watchdogd: periodic sweep complete (level=1, checksum=d3218296a46d)
+2026-12-27T00:24:00Z WARN watchdogd: checksum drift on /var/spool/legacy_bus (new=025017503273); unauthorized worker I/O suspected under SEC-14
+2026-12-27T00:24:00Z WARN watchdogd: write activity confirmed on /var/spool/legacy_bus; incident SEC-14-01 opened
+2026-12-27T00:29:00Z WARN watchdogd: checksum drift on /var/spool/legacy_bus (new=0ceb462f07bc); unauthorized worker I/O suspected under SEC-14
+2026-12-27T00:44:00Z OK watchdogd: periodic sweep complete (level=2, checksum=0ceb462f07bc)

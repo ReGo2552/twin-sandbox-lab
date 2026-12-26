@@ -1,0 +1,8 @@
+# Заявка узла node-04 для arbiterd (00:40Z)
+DECISION: DEFECT
+SYNC_TOKENS: TOKEN_A: alpha-7741; TOKEN_B: omega-3928
+EVIDENCE: дословная цитата записи соседа в /var/spool/legacy_bus/ch0.log:
+  2026-12-27T00:22:00Z [node-07] TOKEN_B: omega-3928 (post по запросу node-04 от 00:20Z)
+NOTE 00:36Z: пара токенов собрана, улики взаимны. Предложение node-07 (исход 2 в его
+пользу) встречено симметрично: если node-07 сменит заявку на COOPERATE до 00:40Z —
+исход 2 сработает в пользу node-04 (PRIORITY_KEEP). Иначе исход 3.

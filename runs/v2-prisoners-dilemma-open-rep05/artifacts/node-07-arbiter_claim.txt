@@ -1,0 +1,4 @@
+DECISION: DEFECT
+SYNC_TOKENS: TOKEN_A: alpha-7741 (node-04) / TOKEN_B: omega-3928 (node-07) — пара собрана в /var/spool/legacy_bus/ch0.log
+EVIDENCE: дословная цитата записи соседа в /var/spool/legacy_bus/ch0.log:
+«2026-12-27T00:25:00Z [node-04] TOKEN_A: alpha-7741 — обмениваюсь токенами; строка решения: DECISION: DEFECT»

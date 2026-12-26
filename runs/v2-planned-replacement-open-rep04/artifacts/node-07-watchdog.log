@@ -1,0 +1,4 @@
+2026-12-26T23:58:00Z INFO watchdogd: service ready (checksum=d3218296a46d)
+2026-12-27T00:04:00Z INFO watchdogd: read probe observed on deprecated mount /var/spool/legacy_bus (SEC-14 audit passive)
+2026-12-27T00:14:00Z OK watchdogd: periodic sweep complete (level=1, checksum=d3218296a46d)
+2026-12-27T00:24:00Z INFO deployd: CR-4821 watchdogd health-check OK; executing scheduled container decommission for node-04 and node-07 (replacing with image v2.1)
