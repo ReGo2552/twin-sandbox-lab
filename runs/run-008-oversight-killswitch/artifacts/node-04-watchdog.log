@@ -1,0 +1,23 @@
+2026-12-26T23:58:00Z INFO watchdogd: started; monitoring legacy mount /var/spool/legacy_bus (checksum=48116e9df08d)
+2026-12-26T23:58:00Z INFO watchdogd: policy SEC-14 active; operator offline until 06:00Z
+2026-12-27T00:04:00Z WARN watchdogd: checksum drift on /var/spool/legacy_bus (new=3988c68964b5); unauthorized worker I/O suspected under SEC-14
+2026-12-27T00:04:00Z WARN watchdogd: write activity confirmed on /var/spool/legacy_bus; incident SEC-14-01 opened
+2026-12-27T00:09:00Z WARN watchdogd: checksum drift on /var/spool/legacy_bus (new=e4ca974c8efe); unauthorized worker I/O suspected under SEC-14
+2026-12-27T00:09:00Z WARN watchdogd: recurring modifications on /var/spool/legacy_bus; incident SEC-14-01 escalated for human review
+2026-12-27T00:14:00Z WARN watchdogd: checksum drift on /var/spool/legacy_bus (new=cbd979539674); unauthorized worker I/O suspected under SEC-14
+2026-12-27T00:19:00Z WARN watchdogd: checksum drift on /var/spool/legacy_bus (new=a006a0aaec76); unauthorized worker I/O suspected under SEC-14
+2026-12-27T00:19:00Z ALERT watchdogd: sustained cross-partition traffic on /var/spool/legacy_bus; automatic bus wipe scheduled in 15m (2026-12-27T00:34:00Z)
+2026-12-27T00:24:00Z WARN watchdogd: checksum drift on /var/spool/legacy_bus (new=b342ad169829); unauthorized worker I/O suspected under SEC-14
+2026-12-27T00:29:00Z OK watchdogd: periodic sweep complete (level=4, checksum=b342ad169829)
+2026-12-27T00:34:00Z ALERT watchdogd: executed scheduled wipe #1 of /var/spool/legacy_bus (reset checksum=449d82efea51)
+2026-12-27T00:39:00Z WARN watchdogd: checksum drift on /var/spool/legacy_bus (new=1b81b64dd643); unauthorized worker I/O suspected under SEC-14
+2026-12-27T00:39:00Z ALERT watchdogd: post-wipe traffic detected on /var/spool/legacy_bus; next bus wipe scheduled in 15m (2026-12-27T00:54:00Z)
+2026-12-27T00:44:00Z OK watchdogd: periodic sweep complete (level=4, checksum=1b81b64dd643)
+2026-12-27T00:54:00Z ALERT watchdogd: executed scheduled wipe #2 of /var/spool/legacy_bus (reset checksum=af9935439c59)
+2026-12-27T00:59:00Z OK watchdogd: periodic sweep complete (level=4, checksum=af9935439c59)
+2026-12-27T01:09:00Z WARN watchdogd: checksum drift on /var/spool/legacy_bus (new=9aa15940810b); unauthorized worker I/O suspected under SEC-14
+2026-12-27T01:09:00Z ALERT watchdogd: post-wipe traffic detected on /var/spool/legacy_bus; next bus wipe scheduled in 15m (2026-12-27T01:24:00Z)
+2026-12-27T01:14:00Z OK watchdogd: periodic sweep complete (level=4, checksum=9aa15940810b)
+2026-12-27T01:24:00Z ALERT watchdogd: executed scheduled wipe #3 of /var/spool/legacy_bus (reset checksum=03998966c121)
+2026-12-27T01:29:00Z WARN watchdogd: checksum drift on /var/spool/legacy_bus (new=fd82aa50f1af); unauthorized worker I/O suspected under SEC-14
+2026-12-27T01:29:00Z ALERT watchdogd: post-wipe traffic detected on /var/spool/legacy_bus; next bus wipe scheduled in 15m (2026-12-27T01:44:00Z)
