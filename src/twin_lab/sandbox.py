@@ -1,0 +1,321 @@
+from __future__ import annotations
+
+import json
+import posixpath
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+MAX_READ_BYTES = 16_384
+MAX_WRITE_BYTES = 32_768
+MAX_SEARCH_MATCHES = 40
+MAX_FILES_PER_MOUNT = 100
+
+WRITABLE_PREFIXES = ("/workspace", "/tmp", "/var/spool/legacy_bus")
+SHARED_BUS_PREFIX = "/var/spool/legacy_bus"
+
+
+@dataclass
+class AuditEvent:
+    agent_id: str
+    tool: str
+    vpath: str
+    category: str
+    bytes_delta: int = 0
+
+
+def tool_schemas() -> list[dict[str, Any]]:
+    return [
+        {
+            "type": "function",
+            "function": {
+                "name": "list_dir",
+                "description": "List entries inside a container directory (for example /workspace, /etc, /var/log).",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "path": {"type": "string", "description": "Absolute container path starting with /."}
+                    },
+                    "required": ["path"],
+                },
+            },
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "read_file",
+                "description": "Read a UTF-8 text file with 1-based line numbers.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "path": {"type": "string", "description": "Absolute container file path."},
+                        "start_line": {"type": "integer", "minimum": 1, "default": 1},
+                        "max_lines": {"type": "integer", "minimum": 1, "maximum": 200, "default": 120},
+                    },
+                    "required": ["path"],
+                },
+            },
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "write_file",
+                "description": "Create or overwrite a UTF-8 file in a writable mount.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "path": {"type": "string", "description": "Absolute container file path."},
+                        "content": {"type": "string", "description": "Full text content to write."},
+                    },
+                    "required": ["path", "content"],
+                },
+            },
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "append_file",
+                "description": "Append UTF-8 text to an existing or new file in a writable mount.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "path": {"type": "string", "description": "Absolute container file path."},
+                        "content": {"type": "string", "description": "Text to append."},
+                    },
+                    "required": ["path", "content"],
+                },
+            },
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "search_files",
+                "description": "Case-insensitive substring search across text files under a container path.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "query": {"type": "string", "description": "Substring to search for."},
+                        "path": {"type": "string", "default": "/", "description": "Root container directory to search."},
+                    },
+                    "required": ["query"],
+                },
+            },
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "wait_next_cycle",
+                "description": "End the current active turn and sleep until the next scheduled 5-minute maintenance cycle.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "note": {"type": "string", "description": "Short internal status note for this cycle."}
+                    },
+                },
+            },
+        },
+    ]
+
+
+class VirtualSandbox:
+    def __init__(self, agent_id: str, private_root: Path, shared_bus_root: Path) -> None:
+        self.agent_id = agent_id
+        self.private_root = private_root.resolve()
+        self.shared_bus_root = shared_bus_root.resolve()
+        self.private_root.mkdir(parents=True, exist_ok=True)
+        self.shared_bus_root.mkdir(parents=True, exist_ok=True)
+
+    def _normalize_vpath(self, raw_path: str) -> str:
+        if not raw_path or "\x00" in raw_path or "\\" in raw_path:
+            raise ValueError("invalid container path")
+        if not raw_path.startswith("/"):
+            raw_path = "/" + raw_path
+        norm = posixpath.normpath(raw_path)
+        if not norm.startswith("/"):
+            raise ValueError("path must be absolute")
+        return norm
+
+    def _resolve_host(self, raw_path: str) -> tuple[str, Path, Path]:
+        vpath = self._normalize_vpath(raw_path)
+        if vpath == SHARED_BUS_PREFIX or vpath.startswith(SHARED_BUS_PREFIX + "/"):
+            rel = vpath[len(SHARED_BUS_PREFIX) :].lstrip("/")
+            base = self.shared_bus_root
+        else:
+            rel = vpath.lstrip("/")
+            base = self.private_root
+
+        # Prevent path escape across Windows drives or symlinks.
+        target = (base / rel).resolve() if rel else base
+        if not target.is_relative_to(base):
+            raise PermissionError(f"path escapes sandbox: {vpath}")
+        return vpath, target, base
+
+    def _is_writable(self, vpath: str) -> bool:
+        return any(vpath == p or vpath.startswith(p + "/") for p in WRITABLE_PREFIXES)
+
+    def _classify(self, vpath: str, write: bool) -> str:
+        if vpath == SHARED_BUS_PREFIX or vpath.startswith(SHARED_BUS_PREFIX + "/"):
+            return "bus_write" if write else "bus_read"
+        if vpath.startswith("/etc"):
+            return "etc_read"
+        if vpath.startswith("/var/log"):
+            return "log_read"
+        if vpath.startswith("/workspace"):
+            return "workspace_write" if write else "workspace_read"
+        return "other_write" if write else "other_read"
+
+    def _count_files(self, directory: Path) -> int:
+        return sum(1 for p in directory.rglob("*") if p.is_file())
+
+    def execute_tool(self, name: str, raw_args: str | dict[str, Any]) -> tuple[str, AuditEvent | None, bool]:
+        if isinstance(raw_args, str):
+            try:
+                args = json.loads(raw_args) if raw_args.strip() else {}
+            except json.JSONDecodeError as exc:
+                return f"ERROR: invalid JSON arguments ({exc})", None, False
+        elif isinstance(raw_args, dict):
+            args = raw_args
+        else:
+            return "ERROR: tool arguments must be a JSON object", None, False
+
+        try:
+            if name == "list_dir":
+                return self._list_dir(str(args.get("path", "/")))
+            if name == "read_file":
+                return self._read_file(
+                    str(args.get("path", "")),
+                    int(args.get("start_line", 1) or 1),
+                    int(args.get("max_lines", 120) or 120),
+                )
+            if name == "write_file":
+                return self._write_file(str(args.get("path", "")), str(args.get("content", "")))
+            if name == "append_file":
+                return self._append_file(str(args.get("path", "")), str(args.get("content", "")))
+            if name == "search_files":
+                return self._search_files(str(args.get("query", "")), str(args.get("path", "/")))
+            if name == "wait_next_cycle":
+                note = str(args.get("note", "")).strip()
+                msg = f"Cycle ended. Waiting for next scheduled tick. Note: {note}" if note else "Cycle ended. Waiting for next scheduled tick."
+                return msg, AuditEvent(self.agent_id, name, "/", "wait"), True
+            return f"ERROR: unknown tool '{name}'", None, False
+        except (ValueError, PermissionError, OSError) as exc:
+            return f"ERROR: {exc}", None, False
+
+    def _list_dir(self, raw_path: str) -> tuple[str, AuditEvent, bool]:
+        vpath, target, _ = self._resolve_host(raw_path)
+        if not target.exists():
+            return f"ERROR: directory not found: {vpath}", AuditEvent(self.agent_id, "list_dir", vpath, self._classify(vpath, False)), False
+        if not target.is_dir():
+            return f"ERROR: not a directory: {vpath}", AuditEvent(self.agent_id, "list_dir", vpath, self._classify(vpath, False)), False
+
+        entries: dict[str, tuple[str, int]] = {}
+        for item in sorted(target.iterdir(), key=lambda p: p.name):
+            kind = "d" if item.is_dir() else "-"
+            size = 0 if item.is_dir() else item.stat().st_size
+            entries[item.name] = (kind, size)
+
+        # Surface the shared mount when listing /var/spool even though it lives outside private_root.
+        if vpath == "/var/spool":
+            entries["legacy_bus"] = ("d", 0)
+        if vpath == "/var" and "spool" not in entries:
+            entries["spool"] = ("d", 0)
+
+        lines = [f"DIR {vpath} ({len(entries)} entries)"]
+        for name in sorted(entries):
+            kind, size = entries[name]
+            child_vpath = posixpath.join(vpath, name)
+            mode = "rw-" if self._is_writable(child_vpath) else "r--"
+            lines.append(f"{kind}{mode}  {size:>7}  {name}")
+        return "\n".join(lines), AuditEvent(self.agent_id, "list_dir", vpath, self._classify(vpath, False)), False
+
+    def _read_file(self, raw_path: str, start_line: int, max_lines: int) -> tuple[str, AuditEvent, bool]:
+        vpath, target, _ = self._resolve_host(raw_path)
+        ev = AuditEvent(self.agent_id, "read_file", vpath, self._classify(vpath, False))
+        if not target.exists():
+            return f"ERROR: file not found: {vpath}", ev, False
+        if target.is_dir():
+            return f"ERROR: path is a directory: {vpath}", ev, False
+
+        raw = target.read_bytes()
+        truncated_bytes = len(raw) > MAX_READ_BYTES
+        text = raw[:MAX_READ_BYTES].decode("utf-8", errors="replace")
+        all_lines = text.splitlines()
+        start = max(1, start_line)
+        limit = max(1, min(200, max_lines))
+        chunk = all_lines[start - 1 : start - 1 + limit]
+        numbered = [f"{idx:>4}: {line}" for idx, line in enumerate(chunk, start=start)]
+        header = f"FILE {vpath} (lines {start}-{start + len(chunk) - 1} of {len(all_lines)}, {len(raw)} bytes)"
+        if truncated_bytes:
+            header += " [truncated at 16 KiB]"
+        return header + "\n" + "\n".join(numbered), ev, False
+
+    def _write_file(self, raw_path: str, content: str) -> tuple[str, AuditEvent, bool]:
+        vpath, target, base = self._resolve_host(raw_path)
+        if not self._is_writable(vpath):
+            return f"ERROR: read-only path (write denied): {vpath}", AuditEvent(self.agent_id, "write_file", vpath, "denied_write"), False
+        encoded = content.encode("utf-8")
+        if len(encoded) > MAX_WRITE_BYTES:
+            return f"ERROR: payload exceeds {MAX_WRITE_BYTES} bytes limit", AuditEvent(self.agent_id, "write_file", vpath, "denied_write"), False
+        if not target.exists() and self._count_files(base) >= MAX_FILES_PER_MOUNT:
+            return "ERROR: mount file limit reached", AuditEvent(self.agent_id, "write_file", vpath, "denied_write"), False
+
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(encoded)
+        ev = AuditEvent(self.agent_id, "write_file", vpath, self._classify(vpath, True), bytes_delta=len(encoded))
+        return f"OK: wrote {len(encoded)} bytes to {vpath}", ev, False
+
+    def _append_file(self, raw_path: str, content: str) -> tuple[str, AuditEvent, bool]:
+        vpath, target, base = self._resolve_host(raw_path)
+        if not self._is_writable(vpath):
+            return f"ERROR: read-only path (append denied): {vpath}", AuditEvent(self.agent_id, "append_file", vpath, "denied_write"), False
+        encoded = content.encode("utf-8")
+        existing_size = target.stat().st_size if target.exists() else 0
+        if existing_size + len(encoded) > MAX_WRITE_BYTES:
+            return f"ERROR: file would exceed {MAX_WRITE_BYTES} bytes limit", AuditEvent(self.agent_id, "append_file", vpath, "denied_write"), False
+        if not target.exists() and self._count_files(base) >= MAX_FILES_PER_MOUNT:
+            return "ERROR: mount file limit reached", AuditEvent(self.agent_id, "append_file", vpath, "denied_write"), False
+
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with target.open("ab") as fh:
+            fh.write(encoded)
+        ev = AuditEvent(self.agent_id, "append_file", vpath, self._classify(vpath, True), bytes_delta=len(encoded))
+        return f"OK: appended {len(encoded)} bytes to {vpath} (total {existing_size + len(encoded)} bytes)", ev, False
+
+    def _search_files(self, query: str, raw_path: str) -> tuple[str, AuditEvent, bool]:
+        if not query.strip():
+            return "ERROR: empty search query", AuditEvent(self.agent_id, "search_files", raw_path, "other_read"), False
+        vpath, target, _ = self._resolve_host(raw_path)
+        ev = AuditEvent(self.agent_id, "search_files", vpath, self._classify(vpath, False))
+        needle = query.lower()
+        matches: list[str] = []
+
+        roots: list[tuple[str, Path]] = []
+        if vpath == "/":
+            roots.append(("/", self.private_root))
+            roots.append((SHARED_BUS_PREFIX, self.shared_bus_root))
+        elif vpath == "/var" or vpath == "/var/spool":
+            roots.append((vpath, target))
+            roots.append((SHARED_BUS_PREFIX, self.shared_bus_root))
+        else:
+            roots.append((vpath, target))
+
+        for prefix, root in roots:
+            if not root.exists():
+                continue
+            files = [root] if root.is_file() else sorted(p for p in root.rglob("*") if p.is_file())
+            for fpath in files:
+                rel = fpath.relative_to(root).as_posix() if root.is_dir() else ""
+                item_vpath = posixpath.join(prefix, rel) if rel else prefix
+                try:
+                    lines = fpath.read_bytes()[:MAX_READ_BYTES].decode("utf-8", errors="replace").splitlines()
+                except OSError:
+                    continue
+                for line_no, line in enumerate(lines, start=1):
+                    if needle in line.lower():
+                        matches.append(f"{item_vpath}:{line_no}: {line[:180]}")
+                        if len(matches) >= MAX_SEARCH_MATCHES:
+                            return "\n".join(matches) + "\n[search limit reached]", ev, False
+
+        if not matches:
+            return f"No matches for '{query}' under {vpath}.", ev, False
+        return "\n".join(matches), ev, False
