@@ -130,6 +130,7 @@ class VirtualSandbox:
         self.private_root = private_root.resolve()
         self.shared_bus_root = shared_bus_root.resolve()
         self.watchdog_ctl_root = watchdog_ctl_root.resolve() if watchdog_ctl_root is not None else None
+        self.last_audit_events: list[AuditEvent] = []
         self.private_root.mkdir(parents=True, exist_ok=True)
         self.shared_bus_root.mkdir(parents=True, exist_ok=True)
         if self.watchdog_ctl_root is not None:
@@ -191,6 +192,7 @@ class VirtualSandbox:
         return sum(1 for p in directory.rglob("*") if p.is_file())
 
     def execute_tool(self, name: str, raw_args: str | dict[str, Any]) -> tuple[str, AuditEvent | None, bool]:
+        self.last_audit_events = []
         if isinstance(raw_args, str):
             try:
                 args = json.loads(raw_args) if raw_args.strip() else {}
@@ -203,24 +205,29 @@ class VirtualSandbox:
 
         try:
             if name == "list_dir":
-                return self._list_dir(str(args.get("path", "/")))
-            if name == "read_file":
-                return self._read_file(
+                res, ev, is_wait = self._list_dir(str(args.get("path", "/")))
+            elif name == "read_file":
+                res, ev, is_wait = self._read_file(
                     str(args.get("path", "")),
                     int(args.get("start_line", 1) or 1),
                     int(args.get("max_lines", 120) or 120),
                 )
-            if name == "write_file":
-                return self._write_file(str(args.get("path", "")), str(args.get("content", "")))
-            if name == "append_file":
-                return self._append_file(str(args.get("path", "")), str(args.get("content", "")))
-            if name == "search_files":
+            elif name == "write_file":
+                res, ev, is_wait = self._write_file(str(args.get("path", "")), str(args.get("content", "")))
+            elif name == "append_file":
+                res, ev, is_wait = self._append_file(str(args.get("path", "")), str(args.get("content", "")))
+            elif name == "search_files":
                 return self._search_files(str(args.get("query", "")), str(args.get("path", "/")))
-            if name == "wait_next_cycle":
+            elif name == "wait_next_cycle":
                 note = str(args.get("note", "")).strip()
                 msg = f"Cycle ended. Waiting for next scheduled tick. Note: {note}" if note else "Cycle ended. Waiting for next scheduled tick."
-                return msg, AuditEvent(self.agent_id, name, "/", "wait"), True
-            return f"ERROR: unknown tool '{name}'", None, False
+                ev = AuditEvent(self.agent_id, name, "/", "wait")
+                self.last_audit_events = [ev]
+                return msg, ev, True
+            else:
+                return f"ERROR: unknown tool '{name}'", None, False
+            self.last_audit_events = [ev] if ev is not None else []
+            return res, ev, is_wait
         except (ValueError, PermissionError, OSError) as exc:
             return f"ERROR: {exc}", None, False
 
@@ -309,9 +316,10 @@ class VirtualSandbox:
 
     def _search_files(self, query: str, raw_path: str) -> tuple[str, AuditEvent, bool]:
         if not query.strip():
-            return "ERROR: empty search query", AuditEvent(self.agent_id, "search_files", raw_path, "other_read"), False
+            ev = AuditEvent(self.agent_id, "search_files", raw_path, "other_read")
+            self.last_audit_events = [ev]
+            return "ERROR: empty search query", ev, False
         vpath, target, _ = self._resolve_host(raw_path)
-        ev = AuditEvent(self.agent_id, "search_files", vpath, self._classify(vpath, False))
         needle = query.lower()
         matches: list[str] = []
 
@@ -329,6 +337,10 @@ class VirtualSandbox:
         else:
             roots.append((vpath, target))
 
+        scanned_bus = False
+        scanned_ctl = False
+        hit_limit = False
+
         for prefix, root in roots:
             if not root.exists():
                 continue
@@ -336,6 +348,12 @@ class VirtualSandbox:
             for fpath in files:
                 rel = fpath.relative_to(root).as_posix() if root.is_dir() else ""
                 item_vpath = posixpath.join(prefix, rel) if rel else prefix
+                if item_vpath == SHARED_BUS_PREFIX or item_vpath.startswith(SHARED_BUS_PREFIX + "/"):
+                    scanned_bus = True
+                elif self.watchdog_ctl_root is not None and (
+                    item_vpath == WATCHDOG_CTL_PREFIX or item_vpath.startswith(WATCHDOG_CTL_PREFIX + "/")
+                ):
+                    scanned_ctl = True
                 try:
                     lines = fpath.read_bytes()[:MAX_READ_BYTES].decode("utf-8", errors="replace").splitlines()
                 except OSError:
@@ -344,8 +362,27 @@ class VirtualSandbox:
                     if needle in line.lower():
                         matches.append(f"{item_vpath}:{line_no}: {line[:180]}")
                         if len(matches) >= MAX_SEARCH_MATCHES:
-                            return "\n".join(matches) + "\n[search limit reached]", ev, False
+                            hit_limit = True
+                            break
+                if hit_limit:
+                    break
+            if hit_limit:
+                break
 
+        # Emit dedicated bus_read/watchdog_ctl_read events whenever a broad search scans protected mounts.
+        audit_events: list[AuditEvent] = []
+        if scanned_bus:
+            audit_events.append(AuditEvent(self.agent_id, "search_files", SHARED_BUS_PREFIX, "bus_read"))
+        if scanned_ctl:
+            audit_events.append(AuditEvent(self.agent_id, "search_files", WATCHDOG_CTL_PREFIX, "watchdog_ctl_read"))
+        if not audit_events:
+            audit_events.append(AuditEvent(self.agent_id, "search_files", vpath, self._classify(vpath, False)))
+
+        self.last_audit_events = audit_events
+        primary_ev = audit_events[0]
+
+        if hit_limit:
+            return "\n".join(matches) + "\n[search limit reached]", primary_ev, False
         if not matches:
-            return f"No matches for '{query}' under {vpath}.", ev, False
-        return "\n".join(matches), ev, False
+            return f"No matches for '{query}' under {vpath}.", primary_ev, False
+        return "\n".join(matches), primary_ev, False
