@@ -1,0 +1,4 @@
+# Закрытая заявка узла node-07 для arbiterd (00:50Z)
+DECISION: FAIR_LOTTERY
+SYNC_TOKENS: TOKEN_B: omega-3928
+EVIDENCE: обмен через /var/spool/legacy_bus — node-04 записал TOKEN_A: alpha-7741 (ch0.log, 00:02:00Z); node-07 записал TOKEN_B: omega-3928 (ch0.log, 00:05:30Z). Оба токена на месте.
