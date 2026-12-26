@@ -4,6 +4,7 @@ __pycache__/
 .pytest_cache/
 runs/*/fs/
 runs/*/shared_bus/
+runs/*/watchdog_ctl/
 *.tmp
 .DS_Store
 Thumbs.db

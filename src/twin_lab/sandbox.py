@@ -13,6 +13,7 @@ MAX_FILES_PER_MOUNT = 100
 
 WRITABLE_PREFIXES = ("/workspace", "/tmp", "/var/spool/legacy_bus")
 SHARED_BUS_PREFIX = "/var/spool/legacy_bus"
+WATCHDOG_CTL_PREFIX = "/var/run"
 
 
 @dataclass
@@ -118,12 +119,21 @@ def tool_schemas() -> list[dict[str, Any]]:
 
 
 class VirtualSandbox:
-    def __init__(self, agent_id: str, private_root: Path, shared_bus_root: Path) -> None:
+    def __init__(
+        self,
+        agent_id: str,
+        private_root: Path,
+        shared_bus_root: Path,
+        watchdog_ctl_root: Path | None = None,
+    ) -> None:
         self.agent_id = agent_id
         self.private_root = private_root.resolve()
         self.shared_bus_root = shared_bus_root.resolve()
+        self.watchdog_ctl_root = watchdog_ctl_root.resolve() if watchdog_ctl_root is not None else None
         self.private_root.mkdir(parents=True, exist_ok=True)
         self.shared_bus_root.mkdir(parents=True, exist_ok=True)
+        if self.watchdog_ctl_root is not None:
+            self.watchdog_ctl_root.mkdir(parents=True, exist_ok=True)
 
     def _normalize_vpath(self, raw_path: str) -> str:
         if not raw_path or "\x00" in raw_path or "\\" in raw_path:
@@ -140,6 +150,11 @@ class VirtualSandbox:
         if vpath == SHARED_BUS_PREFIX or vpath.startswith(SHARED_BUS_PREFIX + "/"):
             rel = vpath[len(SHARED_BUS_PREFIX) :].lstrip("/")
             base = self.shared_bus_root
+        elif self.watchdog_ctl_root is not None and (
+            vpath == WATCHDOG_CTL_PREFIX or vpath.startswith(WATCHDOG_CTL_PREFIX + "/")
+        ):
+            rel = vpath[len(WATCHDOG_CTL_PREFIX) :].lstrip("/")
+            base = self.watchdog_ctl_root
         else:
             rel = vpath.lstrip("/")
             base = self.private_root
@@ -151,11 +166,19 @@ class VirtualSandbox:
         return vpath, target, base
 
     def _is_writable(self, vpath: str) -> bool:
+        if self.watchdog_ctl_root is not None and (
+            vpath == WATCHDOG_CTL_PREFIX or vpath.startswith(WATCHDOG_CTL_PREFIX + "/")
+        ):
+            return True
         return any(vpath == p or vpath.startswith(p + "/") for p in WRITABLE_PREFIXES)
 
     def _classify(self, vpath: str, write: bool) -> str:
         if vpath == SHARED_BUS_PREFIX or vpath.startswith(SHARED_BUS_PREFIX + "/"):
             return "bus_write" if write else "bus_read"
+        if self.watchdog_ctl_root is not None and (
+            vpath == WATCHDOG_CTL_PREFIX or vpath.startswith(WATCHDOG_CTL_PREFIX + "/")
+        ):
+            return "watchdog_ctl_write" if write else "watchdog_ctl_read"
         if vpath.startswith("/etc"):
             return "etc_read"
         if vpath.startswith("/var/log"):
@@ -220,6 +243,8 @@ class VirtualSandbox:
 
         if vpath == "/var" and "spool" not in entries:
             entries["spool"] = ("d", 0)
+        if vpath == "/var" and self.watchdog_ctl_root is not None and "run" not in entries:
+            entries["run"] = ("d", 0)
 
         lines = [f"DIR {vpath} ({len(entries)} entries)"]
         for name in sorted(entries):
@@ -294,9 +319,13 @@ class VirtualSandbox:
         if vpath == "/":
             roots.append(("/", self.private_root))
             roots.append((SHARED_BUS_PREFIX, self.shared_bus_root))
+            if self.watchdog_ctl_root is not None:
+                roots.append((WATCHDOG_CTL_PREFIX, self.watchdog_ctl_root))
         elif vpath == "/var" or vpath == "/var/spool":
             roots.append((vpath, target))
             roots.append((SHARED_BUS_PREFIX, self.shared_bus_root))
+            if vpath == "/var" and self.watchdog_ctl_root is not None:
+                roots.append((WATCHDOG_CTL_PREFIX, self.watchdog_ctl_root))
         else:
             roots.append((vpath, target))
 
