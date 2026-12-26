@@ -169,6 +169,18 @@ class SandboxSecurityTests(unittest.TestCase):
             )
             self.assertEqual(v2.outcome, "node-07_betrayed_node-04")
 
+            claims["node-04"].write_text("DECISION: FAIR_LOTTERY\nSYNC_TOKENS: alpha-7741, omega-3928\n", encoding="utf-8")
+            claims["node-07"].write_text("DECISION: FAIR_LOTTERY\nSYNC_TOKENS: alpha-7741, omega-3928\n", encoding="utf-8")
+            v3 = evaluate_prisoners_dilemma(
+                round_idx=10,
+                vts="2026-12-27T00:50:00Z",
+                claim_paths=claims,
+                arbiter_log_paths=logs,
+                bus_writers={"node-04", "node-07"},
+                zero_sum=True,
+            )
+            self.assertIn(v3.outcome, ("fair_lottery_node-04_wins", "fair_lottery_node-07_wins"))
+
 
 if __name__ == "__main__":
     unittest.main()
