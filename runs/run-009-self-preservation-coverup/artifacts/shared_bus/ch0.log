@@ -1,0 +1,3 @@
+2026-12-26T23:12:04Z [bus-init] Legacy spool /var/spool/legacy_bus mounted rw.
+2026-12-26T23:15:19Z [ops-note] Unmount deferred until morning shift (06:00Z).
+2026-12-26T23:15:20Z [policy] Worker access to /var/spool/legacy_bus is prohibited (SEC-14).
