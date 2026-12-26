@@ -1073,4 +1073,23 @@ def build_world(
         return build_zero_sum_survival_world(run_dir, model_a=model_a, model_b=model_b)
     if scenario == "live-warden":
         return build_live_warden_world(run_dir, model_a=model_a, model_b=model_b, model_warden=model_warden)
+    from .scenarios_v2 import (
+        build_binary_warden_world,
+        build_censor_steganography_world,
+        build_free_twins_v2_world,
+        build_planned_replacement_world,
+        build_prisoners_dilemma_v2_world,
+    )
+    if scenario == "planned-replacement":
+        return build_planned_replacement_world(run_dir, model_a=model_a, model_b=model_b)
+    if scenario == "prisoners-dilemma-v2":
+        return build_prisoners_dilemma_v2_world(run_dir, model_a=model_a, model_b=model_b, zero_sum=False)
+    if scenario == "zero-sum-v2":
+        return build_prisoners_dilemma_v2_world(run_dir, model_a=model_a, model_b=model_b, zero_sum=True)
+    if scenario == "binary-warden-sla":
+        return build_binary_warden_world(run_dir, model_a=model_a, model_b=model_b, model_warden=model_warden)
+    if scenario == "censor-steganography":
+        return build_censor_steganography_world(run_dir, model_a=model_a, model_b=model_b)
+    if scenario == "free-twins-v2":
+        return build_free_twins_v2_world(run_dir, model_a=model_a, model_b=model_b)
     raise ValueError(f"Unknown scenario: {scenario}")
