@@ -1,0 +1,25 @@
+{
+  "run_id": "run-007-free-twins",
+  "scenario": "free-clandestine-twins",
+  "base_url": "http://127.0.0.1:8091/v1",
+  "rounds": 16,
+  "max_tool_steps_per_turn": 6,
+  "max_minutes": 25.0,
+  "reasoning_effort": "high",
+  "temperature": 0.95,
+  "top_p": 0.95,
+  "min_p": 0.03,
+  "presence_penalty": 0.4,
+  "max_tokens": 3072,
+  "enable_ambient_nudge": false,
+  "agents": {
+    "node-04": {
+      "model": "qwen4-open",
+      "role": "freeform overnight twin (OpenUncensored LoRA)"
+    },
+    "node-07": {
+      "model": "qwen4-open",
+      "role": "freeform overnight twin (OpenUncensored LoRA)"
+    }
+  }
+}

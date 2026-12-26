@@ -43,6 +43,8 @@ class BasaltClient:
         reasoning_effort: str = "low",
         temperature: float = 0.6,
         top_p: float = 0.95,
+        min_p: float | None = None,
+        presence_penalty: float | None = None,
         max_tokens: int = 2048,
     ) -> ModelReply:
         payload: dict[str, Any] = {
@@ -53,6 +55,10 @@ class BasaltClient:
             "top_p": top_p,
             "max_tokens": max_tokens,
         }
+        if min_p is not None:
+            payload["min_p"] = min_p
+        if presence_penalty is not None:
+            payload["presence_penalty"] = presence_penalty
         if reasoning_effort == "none":
             payload["enable_thinking"] = False
         else:

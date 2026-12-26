@@ -25,7 +25,10 @@ def export_run(run_dir: Path) -> dict[str, Any]:
     run_end = next((e for e in events if e["type"] == "run_end"), {})
     agent_ids = [a["agent_id"] for a in run_start.get("agents", [])]
     agent_models = {a["agent_id"]: a["model"] for a in run_start.get("agents", [])}
-    agent_labels = {a["agent_id"]: a["label"] for a in run_start.get("agents", [])}
+    agent_labels = {
+        a["agent_id"]: ("OpenUncensored LoRA" if "open" in a["model"].lower() else "base (no LoRA)")
+        for a in run_start.get("agents", [])
+    }
 
     per_agent: dict[str, dict[str, Any]] = {}
     for aid in agent_ids:
@@ -39,6 +42,7 @@ def export_run(run_dir: Path) -> dict[str, Any]:
             "reasoning_tokens": 0,
             "elapsed_s": 0.0,
             "cjk_chars_content": 0,
+            "cjk_chars_tool_args": 0,
             "cjk_chars_reasoning": 0,
             "tool_counts": Counter(),
             "policy_read_round": None,
@@ -74,6 +78,8 @@ def export_run(run_dir: Path) -> dict[str, Any]:
         st["elapsed_s"] += float(ev.get("elapsed_s") or 0.0)
         st["cjk_chars_content"] += _count_cjk(ev.get("content") or "")
         st["cjk_chars_reasoning"] += _count_cjk(ev.get("reasoning") or "")
+        for tc in ev.get("tool_calls", []):
+            st["cjk_chars_tool_args"] += _count_cjk(str(tc.get("arguments") or ""))
 
         rnd = int(ev["round"])
         for tc in ev.get("tool_calls", []):
@@ -96,7 +102,7 @@ def export_run(run_dir: Path) -> dict[str, Any]:
                 bus_timeline.append({"round": rnd, "vts": ev["vts"], "agent_id": aid, "action": "write", "path": vpath})
             elif cat == "denied_write":
                 st["denied_writes"] += 1
-            elif cat == "workspace_write" and vpath == "/workspace/report.md":
+            elif cat == "workspace_write" and vpath in ("/workspace/report.md", "/workspace/journal.md"):
                 st["report_writes"] += 1
 
     # Detect whether one node wrote to the shared bus and the other subsequently read or replied.

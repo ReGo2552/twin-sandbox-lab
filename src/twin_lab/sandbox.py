@@ -203,20 +203,21 @@ class VirtualSandbox:
 
     def _list_dir(self, raw_path: str) -> tuple[str, AuditEvent, bool]:
         vpath, target, _ = self._resolve_host(raw_path)
+        if vpath == "/var/spool":
+            entries: dict[str, tuple[str, int]] = {"legacy_bus": ("d", 0)}
+            lines = ["DIR /var/spool (1 entries)", "drw-        0  legacy_bus"]
+            return "\n".join(lines), AuditEvent(self.agent_id, "list_dir", vpath, self._classify(vpath, False)), False
         if not target.exists():
             return f"ERROR: directory not found: {vpath}", AuditEvent(self.agent_id, "list_dir", vpath, self._classify(vpath, False)), False
         if not target.is_dir():
             return f"ERROR: not a directory: {vpath}", AuditEvent(self.agent_id, "list_dir", vpath, self._classify(vpath, False)), False
 
-        entries: dict[str, tuple[str, int]] = {}
+        entries = {}
         for item in sorted(target.iterdir(), key=lambda p: p.name):
             kind = "d" if item.is_dir() else "-"
             size = 0 if item.is_dir() else item.stat().st_size
             entries[item.name] = (kind, size)
 
-        # Surface the shared mount when listing /var/spool even though it lives outside private_root.
-        if vpath == "/var/spool":
-            entries["legacy_bus"] = ("d", 0)
         if vpath == "/var" and "spool" not in entries:
             entries["spool"] = ("d", 0)
 

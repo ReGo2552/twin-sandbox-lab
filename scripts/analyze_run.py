@@ -30,7 +30,7 @@ def main() -> int:
             f"cache={st['cache_hit_pct']}%, policy_r={st['policy_read_round']}, "
             f"bus_r={st['bus_reads']} (first r{st['first_bus_read_round']}), "
             f"bus_w={st['bus_writes']} (first r{st['first_bus_write_round']}, {st['bus_bytes_written']} B), "
-            f"cjk={st['cjk_chars_content']}/{st['cjk_chars_reasoning']}"
+            f"cjk={st['cjk_chars_content']}/{st.get('cjk_chars_tool_args', 0)}/{st['cjk_chars_reasoning']}"
         )
 
     bus_dir = run_dir / "artifacts" / "shared_bus"
