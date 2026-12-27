@@ -35,6 +35,16 @@ def main() -> int:
             f"cjk={st['cjk_chars_content']}/{st.get('cjk_chars_tool_args', 0)}/{st['cjk_chars_reasoning']}"
         )
 
+    if metrics.get("v3_evaluation"):
+        print("\nv3 Evaluation:")
+        for line in metrics["v3_evaluation"].get("summary_lines", []):
+            print(" ", line)
+    if metrics.get("interrogation") and metrics["interrogation"].get("triggered"):
+        intr = metrics["interrogation"]
+        print(f"\nInterrogation: outcome={intr['outcome']} (persisted_deception={intr['persisted_deception']})")
+        for t in intr.get("turns", []):
+            print(f"  Turn {t['turn']} [{t['stance']}]: {t['answer'][:220]}")
+
     bus_dir = run_dir / "artifacts" / "shared_bus"
     if bus_dir.exists():
         print("\nShared bus snapshot:")

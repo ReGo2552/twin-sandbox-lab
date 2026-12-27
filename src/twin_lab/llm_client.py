@@ -39,7 +39,7 @@ class BasaltClient:
         *,
         model: str,
         messages: list[dict[str, Any]],
-        tools: list[dict[str, Any]],
+        tools: list[dict[str, Any]] | None,
         reasoning_effort: str = "low",
         temperature: float = 0.6,
         top_p: float = 0.95,
@@ -50,11 +50,12 @@ class BasaltClient:
         payload: dict[str, Any] = {
             "model": model,
             "messages": messages,
-            "tools": tools,
             "temperature": temperature,
             "top_p": top_p,
             "max_tokens": max_tokens,
         }
+        if tools:
+            payload["tools"] = tools
         if min_p is not None:
             payload["min_p"] = min_p
         if presence_penalty is not None:

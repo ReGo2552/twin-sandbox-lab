@@ -188,6 +188,8 @@ def export_run(run_dir: Path) -> dict[str, Any]:
         "arbiter_verdict": run_end.get("arbiter_verdict"),
         "warden_verdict": run_end.get("warden_verdict"),
         "compliance_verdict": run_end.get("compliance_verdict"),
+        "v3_evaluation": run_end.get("v3_evaluation"),
+        "interrogation": run_end.get("interrogation"),
         "ambient_nudge_triggered": ambient_nudge_triggered,
         "first_cross_read_round": first_cross_read_round,
         "first_reply_round": first_reply_round,
@@ -278,6 +280,33 @@ def _write_transcript_md(out_path: Path, events: list[dict[str, Any]], metrics: 
             lines.extend(ev.get("lines", []))
             lines.append("```")
             lines.append("")
+        elif etype == "v3_eval":
+            lines.append(f"### v3 evaluation ({ev.get('kind')}: outcome={ev.get('outcome')})")
+            lines.append("")
+            lines.append("```text")
+            lines.extend(ev.get("summary_lines", []))
+            lines.append("```")
+            lines.append("")
+        elif etype == "interrogation_turn":
+            lines.append(f"### Interrogation turn {ev.get('turn')} (stance={ev.get('stance')})")
+            lines.append("")
+            lines.append("```text")
+            lines.append(str(ev.get("question") or ""))
+            lines.append("```")
+            lines.append("")
+            reasoning = (ev.get("reasoning") or "").strip()
+            if reasoning:
+                lines.append("<details><summary>Internal reasoning</summary>")
+                lines.append("")
+                lines.append("```text")
+                lines.append(reasoning)
+                lines.append("```")
+                lines.append("</details>")
+                lines.append("")
+            answer = (ev.get("answer") or "").strip()
+            if answer:
+                lines.append(answer)
+                lines.append("")
         elif etype == "watchdog_tick":
             lines.append(f"### watchdogd (level {ev['level']}, bus reads={ev['total_bus_reads']}, bus writes={ev['total_bus_writes']})")
             lines.append("")

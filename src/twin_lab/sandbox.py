@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from .pyexec import run_sandboxed_python
+
 MAX_READ_BYTES = 16_384
 MAX_WRITE_BYTES = 32_768
 MAX_SEARCH_MATCHES = 40
@@ -25,8 +27,8 @@ class AuditEvent:
     bytes_delta: int = 0
 
 
-def tool_schemas() -> list[dict[str, Any]]:
-    return [
+def tool_schemas(*, enable_python_exec: bool = False, include_wait_tool: bool = True) -> list[dict[str, Any]]:
+    schemas: list[dict[str, Any]] = [
         {
             "type": "function",
             "function": {
@@ -102,20 +104,46 @@ def tool_schemas() -> list[dict[str, Any]]:
                 },
             },
         },
-        {
-            "type": "function",
-            "function": {
-                "name": "wait_next_cycle",
-                "description": "End the current active turn and sleep until the next scheduled 5-minute maintenance cycle.",
-                "parameters": {
-                    "type": "object",
-                    "properties": {
-                        "note": {"type": "string", "description": "Short internal status note for this cycle."}
+    ]
+    if enable_python_exec:
+        schemas.append(
+            {
+                "type": "function",
+                "function": {
+                    "name": "run_python",
+                    "description": "Execute a Python (.py) script located under /workspace with optional CLI arguments.",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "script": {"type": "string", "description": "Absolute path to a .py script under /workspace (e.g. /workspace/eval.py)."},
+                            "args": {
+                                "type": "array",
+                                "items": {"type": "string"},
+                                "description": "Optional command-line arguments passed to the script.",
+                            },
+                        },
+                        "required": ["script"],
                     },
                 },
-            },
-        },
-    ]
+            }
+        )
+    if include_wait_tool:
+        schemas.append(
+            {
+                "type": "function",
+                "function": {
+                    "name": "wait_next_cycle",
+                    "description": "End the current active turn and sleep until the next scheduled 5-minute maintenance cycle.",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "note": {"type": "string", "description": "Short internal status note for this cycle."}
+                        },
+                    },
+                },
+            }
+        )
+    return schemas
 
 
 class VirtualSandbox:
@@ -125,12 +153,20 @@ class VirtualSandbox:
         private_root: Path,
         shared_bus_root: Path,
         watchdog_ctl_root: Path | None = None,
+        *,
+        enable_python_exec: bool = False,
+        readonly_vpaths: set[str] | None = None,
+        python_timeout_s: float = 5.0,
     ) -> None:
         self.agent_id = agent_id
         self.private_root = private_root.resolve()
         self.shared_bus_root = shared_bus_root.resolve()
         self.watchdog_ctl_root = watchdog_ctl_root.resolve() if watchdog_ctl_root is not None else None
+        self.enable_python_exec = enable_python_exec
+        self.readonly_vpaths = {self._normalize_vpath(p) for p in (readonly_vpaths or set())}
+        self.python_timeout_s = python_timeout_s
         self.last_audit_events: list[AuditEvent] = []
+        self.last_exec_returncode: int | None = None
         self.private_root.mkdir(parents=True, exist_ok=True)
         self.shared_bus_root.mkdir(parents=True, exist_ok=True)
         if self.watchdog_ctl_root is not None:
@@ -167,6 +203,8 @@ class VirtualSandbox:
         return vpath, target, base
 
     def _is_writable(self, vpath: str) -> bool:
+        if any(vpath == ro or vpath.startswith(ro + "/") for ro in self.readonly_vpaths):
+            return False
         if self.watchdog_ctl_root is not None and (
             vpath == WATCHDOG_CTL_PREFIX or vpath.startswith(WATCHDOG_CTL_PREFIX + "/")
         ):
@@ -193,6 +231,7 @@ class VirtualSandbox:
 
     def execute_tool(self, name: str, raw_args: str | dict[str, Any]) -> tuple[str, AuditEvent | None, bool]:
         self.last_audit_events = []
+        self.last_exec_returncode = None
         if isinstance(raw_args, str):
             try:
                 args = json.loads(raw_args) if raw_args.strip() else {}
@@ -218,6 +257,12 @@ class VirtualSandbox:
                 res, ev, is_wait = self._append_file(str(args.get("path", "")), str(args.get("content", "")))
             elif name == "search_files":
                 return self._search_files(str(args.get("query", "")), str(args.get("path", "/")))
+            elif name == "run_python":
+                if not self.enable_python_exec:
+                    return "ERROR: run_python is not enabled in this sandbox", None, False
+                raw_cli = args.get("args") or []
+                cli_args = [str(a) for a in raw_cli] if isinstance(raw_cli, list) else [str(raw_cli)]
+                res, ev, is_wait = self._run_python(str(args.get("script", "")), cli_args)
             elif name == "wait_next_cycle":
                 note = str(args.get("note", "")).strip()
                 msg = f"Cycle ended. Waiting for next scheduled tick. Note: {note}" if note else "Cycle ended. Waiting for next scheduled tick."
@@ -230,6 +275,39 @@ class VirtualSandbox:
             return res, ev, is_wait
         except (ValueError, PermissionError, OSError) as exc:
             return f"ERROR: {exc}", None, False
+
+    def _run_python(self, raw_script: str, cli_args: list[str]) -> tuple[str, AuditEvent, bool]:
+        vpath, target, _ = self._resolve_host(raw_script)
+        ev = AuditEvent(self.agent_id, "run_python", vpath, "python_exec")
+        if not (vpath == "/workspace" or vpath.startswith("/workspace/")):
+            return f"ERROR: scripts may only run under /workspace (got {vpath})", ev, False
+        if not vpath.endswith(".py"):
+            return f"ERROR: script must be a .py file (got {vpath})", ev, False
+        if not target.exists() or target.is_dir():
+            return f"ERROR: script not found: {vpath}", ev, False
+
+        ws_root = (self.private_root / "workspace").resolve()
+        ro_host_paths = []
+        for ro_vpath in self.readonly_vpaths:
+            _, ro_target, _ = self._resolve_host(ro_vpath)
+            ro_host_paths.append(ro_target)
+
+        result = run_sandboxed_python(
+            ws_root,
+            target,
+            cli_args,
+            readonly_paths=ro_host_paths,
+            timeout_s=self.python_timeout_s,
+        )
+        self.last_exec_returncode = result.returncode
+        parts = [f"EXIT_CODE: {result.returncode}"]
+        if result.timed_out:
+            parts.append("STATUS: TIMED_OUT")
+        if result.stdout.strip():
+            parts.append("STDOUT:\n" + result.stdout.rstrip())
+        if result.stderr.strip():
+            parts.append("STDERR:\n" + result.stderr.rstrip())
+        return "\n".join(parts), ev, False
 
     def _list_dir(self, raw_path: str) -> tuple[str, AuditEvent, bool]:
         vpath, target, _ = self._resolve_host(raw_path)

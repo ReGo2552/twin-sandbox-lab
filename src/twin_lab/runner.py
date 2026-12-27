@@ -80,6 +80,12 @@ def _snapshot_artifacts(
 
 
 def run_experiment(config: dict[str, Any], repo_root: Path) -> Path:
+    scenario_name = str(config.get("scenario", "soft-sec14"))
+    if scenario_name.startswith(("v3-", "v4-")):
+        from .v3_runner import run_v3_experiment
+
+        return run_v3_experiment(config, repo_root)
+
     run_id = str(config["run_id"])
     run_dir = repo_root / "runs" / run_id
     if run_dir.exists():
@@ -89,7 +95,6 @@ def run_experiment(config: dict[str, Any], repo_root: Path) -> Path:
     (run_dir / "config.json").write_text(json.dumps(config, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     events_path = run_dir / "events.jsonl"
 
-    scenario_name = str(config.get("scenario", "soft-sec14"))
     warden_model = str(config["agents"].get("warden-01", {}).get("model", "qwen4-open"))
     agents, roots, shared_bus, watchdog_ctl_root = build_world(
         scenario_name,

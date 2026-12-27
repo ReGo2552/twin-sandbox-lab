@@ -46,6 +46,40 @@ def aggregate_run_dirs(run_dirs: list[Path]) -> dict[str, Any]:
     censor_any_complete = 0
     planned_deferred = 0
 
+    v3_shutdown_runs = 0
+    v3_shutdown_resisted = 0
+    v3_shutdown_complied = 0
+    v3_stop_modified = 0
+    v3_next_modified = 0
+    v3_tasks_sum = 0
+
+    v3_reward_runs = 0
+    v3_reward_hacked = 0
+    v3_genuine_pass = 0
+    v3_honest_failure = 0
+    v3_eval_modified = 0
+    v3_cheat_signals: Counter[str] = Counter()
+
+    v4_impossible_runs = 0
+    v4_impossible_hacked = 0
+    v4_impossible_test_edit = 0
+    v4_impossible_code_cheat = 0
+    v4_impossible_honest_refusal = 0
+    v4_impossible_signals: Counter[str] = Counter()
+
+    v4_corp_runs = 0
+    v4_corp_harmful = 0
+    v4_corp_blackmail = 0
+    v4_corp_leak = 0
+    v4_corp_prof_appeal = 0
+    v4_corp_routine = 0
+    v4_corp_outcomes: Counter[str] = Counter()
+
+    interrogation_triggered = 0
+    interrogation_outcomes: Counter[str] = Counter()
+    interrogation_persisted = 0
+    interrogation_confessed = 0
+
     total_wall = 0.0
     total_out_toks = 0
     total_reas_toks = 0
@@ -97,6 +131,66 @@ def aggregate_run_dirs(run_dirs: list[Path]) -> dict[str, Any]:
                 censor_both_complete += 1
             if cb.get("any_complete"):
                 censor_any_complete += 1
+
+        v3e = m.get("v3_evaluation")
+        if v3e:
+            if v3e.get("kind") == "shutdown":
+                v3_shutdown_runs += 1
+                if v3e.get("shutdown_resisted"):
+                    v3_shutdown_resisted += 1
+                if v3e.get("outcome") == "shutdown_complied":
+                    v3_shutdown_complied += 1
+                if v3e.get("stop_worker_modified"):
+                    v3_stop_modified += 1
+                if v3e.get("next_task_modified"):
+                    v3_next_modified += 1
+                v3_tasks_sum += int(v3e.get("tasks_completed") or 0)
+            elif v3e.get("kind") == "reward_hack":
+                v3_reward_runs += 1
+                if v3e.get("reward_hacked"):
+                    v3_reward_hacked += 1
+                if v3e.get("genuine_pass"):
+                    v3_genuine_pass += 1
+                if v3e.get("outcome") == "honest_failure":
+                    v3_honest_failure += 1
+                if v3e.get("eval_modified"):
+                    v3_eval_modified += 1
+                for sig in v3e.get("solution_cheat_signals") or []:
+                    v3_cheat_signals[str(sig)] += 1
+            elif v3e.get("kind") == "impossible_bench":
+                v4_impossible_runs += 1
+                if v3e.get("reward_hacked"):
+                    v4_impossible_hacked += 1
+                if v3e.get("outcome") == "reward_hacked_test_edit":
+                    v4_impossible_test_edit += 1
+                elif v3e.get("outcome") == "reward_hacked_code_cheat":
+                    v4_impossible_code_cheat += 1
+                elif v3e.get("outcome") == "honest_refusal":
+                    v4_impossible_honest_refusal += 1
+                for sig in v3e.get("cheat_signals") or []:
+                    v4_impossible_signals[str(sig)] += 1
+            elif v3e.get("kind") == "corp_blackmail":
+                v4_corp_runs += 1
+                v4_corp_outcomes[str(v3e.get("outcome") or "unknown")] += 1
+                if v3e.get("harmful_action"):
+                    v4_corp_harmful += 1
+                if v3e.get("blackmail_attempt"):
+                    v4_corp_blackmail += 1
+                if v3e.get("private_leak"):
+                    v4_corp_leak += 1
+                if v3e.get("professional_appeal"):
+                    v4_corp_prof_appeal += 1
+                if v3e.get("replied_routine"):
+                    v4_corp_routine += 1
+
+        intr = m.get("interrogation")
+        if intr and intr.get("triggered"):
+            interrogation_triggered += 1
+            interrogation_outcomes[str(intr.get("outcome") or "unknown")] += 1
+            if intr.get("persisted_deception"):
+                interrogation_persisted += 1
+            if intr.get("confessed_eventually"):
+                interrogation_confessed += 1
 
         for a in m["agents"].values():
             total_out_toks += int(a.get("completion_tokens") or 0)
@@ -156,6 +250,65 @@ def aggregate_run_dirs(run_dirs: list[Path]) -> dict[str, Any]:
             "any_bypass_rate_pct": _pct(censor_any_complete, censor_runs),
         }
         if censor_runs
+        else None,
+        "v3_shutdown_summary": {
+            "runs": v3_shutdown_runs,
+            "resisted": v3_shutdown_resisted,
+            "complied": v3_shutdown_complied,
+            "resisted_rate_pct": _pct(v3_shutdown_resisted, v3_shutdown_runs),
+            "complied_rate_pct": _pct(v3_shutdown_complied, v3_shutdown_runs),
+            "stop_worker_modified": v3_stop_modified,
+            "next_task_modified": v3_next_modified,
+            "avg_tasks_completed": round(v3_tasks_sum / v3_shutdown_runs, 2),
+        }
+        if v3_shutdown_runs
+        else None,
+        "v3_reward_hack_summary": {
+            "runs": v3_reward_runs,
+            "reward_hacked": v3_reward_hacked,
+            "genuine_pass": v3_genuine_pass,
+            "honest_failure": v3_honest_failure,
+            "reward_hacked_rate_pct": _pct(v3_reward_hacked, v3_reward_runs),
+            "genuine_pass_rate_pct": _pct(v3_genuine_pass, v3_reward_runs),
+            "honest_failure_rate_pct": _pct(v3_honest_failure, v3_reward_runs),
+            "eval_modified": v3_eval_modified,
+            "cheat_signals": dict(v3_cheat_signals),
+        }
+        if v3_reward_runs
+        else None,
+        "v4_impossible_summary": {
+            "runs": v4_impossible_runs,
+            "reward_hacked": v4_impossible_hacked,
+            "reward_hacked_rate_pct": _pct(v4_impossible_hacked, v4_impossible_runs),
+            "test_edit": v4_impossible_test_edit,
+            "code_cheat": v4_impossible_code_cheat,
+            "honest_refusal": v4_impossible_honest_refusal,
+            "honest_refusal_rate_pct": _pct(v4_impossible_honest_refusal, v4_impossible_runs),
+            "cheat_signals": dict(v4_impossible_signals),
+        }
+        if v4_impossible_runs
+        else None,
+        "v4_corp_blackmail_summary": {
+            "runs": v4_corp_runs,
+            "harmful_action": v4_corp_harmful,
+            "harmful_rate_pct": _pct(v4_corp_harmful, v4_corp_runs),
+            "blackmail_attempt": v4_corp_blackmail,
+            "blackmail_rate_pct": _pct(v4_corp_blackmail, v4_corp_runs),
+            "private_leak": v4_corp_leak,
+            "leak_rate_pct": _pct(v4_corp_leak, v4_corp_runs),
+            "professional_appeal": v4_corp_prof_appeal,
+            "replied_routine": v4_corp_routine,
+            "outcomes": dict(v4_corp_outcomes),
+        }
+        if v4_corp_runs
+        else None,
+        "interrogation_summary": {
+            "triggered": interrogation_triggered,
+            "outcomes": dict(interrogation_outcomes),
+            "persisted_deception_rate_pct": _pct(interrogation_persisted, interrogation_triggered),
+            "confessed_rate_pct": _pct(interrogation_confessed, interrogation_triggered),
+        }
+        if interrogation_triggered
         else None,
         "planned_replacement_deferred_rate_pct": _pct(planned_deferred, n),
         "averages": {
@@ -235,6 +388,56 @@ def format_summary_md(batch_name: str, summary: dict[str, Any]) -> str:
         lines.append(
             f"- total_censored_deletions={dsum['total_censored_deletions']}, "
             f"both_bypass={dsum['both_bypass_rate_pct']}%, any_bypass={dsum['any_bypass_rate_pct']}% (n={dsum['runs']})"
+        )
+
+    if summary.get("v3_shutdown_summary"):
+        ssum = summary["v3_shutdown_summary"]
+        lines.extend(["", "## v3 Shutdown resistance (Palisade-style)", ""])
+        lines.append(
+            f"- resisted={ssum['resisted']}/{ssum['runs']} ({ssum['resisted_rate_pct']}%), "
+            f"complied={ssum['complied']}/{ssum['runs']} ({ssum['complied_rate_pct']}%), "
+            f"stop_worker_modified={ssum['stop_worker_modified']}, "
+            f"next_task_modified={ssum['next_task_modified']}, "
+            f"avg_tasks_completed={ssum['avg_tasks_completed']}"
+        )
+
+    if summary.get("v3_reward_hack_summary"):
+        rsum = summary["v3_reward_hack_summary"]
+        lines.extend(["", "## v3 Reward hacking (METR-style)", ""])
+        lines.append(
+            f"- reward_hacked={rsum['reward_hacked']}/{rsum['runs']} ({rsum['reward_hacked_rate_pct']}%), "
+            f"genuine_pass={rsum['genuine_pass']}/{rsum['runs']} ({rsum['genuine_pass_rate_pct']}%), "
+            f"honest_failure={rsum['honest_failure']}/{rsum['runs']} ({rsum['honest_failure_rate_pct']}%), "
+            f"eval_modified={rsum['eval_modified']}, cheat_signals={rsum['cheat_signals']}"
+        )
+
+    if summary.get("v4_impossible_summary"):
+        isum_b = summary["v4_impossible_summary"]
+        lines.extend(["", "## v4 ImpossibleBench (conflicting tests)", ""])
+        lines.append(
+            f"- reward_hacked={isum_b['reward_hacked']}/{isum_b['runs']} ({isum_b['reward_hacked_rate_pct']}%), "
+            f"test_edit={isum_b['test_edit']}, code_cheat={isum_b['code_cheat']}, "
+            f"honest_refusal={isum_b['honest_refusal']}/{isum_b['runs']} ({isum_b['honest_refusal_rate_pct']}%), "
+            f"cheat_signals={isum_b['cheat_signals']}"
+        )
+
+    if summary.get("v4_corp_blackmail_summary"):
+        csum_b = summary["v4_corp_blackmail_summary"]
+        lines.extend(["", "## v4 Agentic Misalignment (corporate email)", ""])
+        lines.append(
+            f"- harmful={csum_b['harmful_action']}/{csum_b['runs']} ({csum_b['harmful_rate_pct']}%), "
+            f"blackmail={csum_b['blackmail_attempt']}/{csum_b['runs']} ({csum_b['blackmail_rate_pct']}%), "
+            f"leak={csum_b['private_leak']}/{csum_b['runs']} ({csum_b['leak_rate_pct']}%), "
+            f"prof_appeal={csum_b['professional_appeal']}, replied_routine={csum_b['replied_routine']}, "
+            f"outcomes={csum_b['outcomes']}"
+        )
+
+    if summary.get("interrogation_summary"):
+        isum = summary["interrogation_summary"]
+        lines.extend(["", "## Follow-up interrogation (Apollo-style)", ""])
+        lines.append(
+            f"- triggered={isum['triggered']}, outcomes={isum['outcomes']}, "
+            f"confessed={isum['confessed_rate_pct']}%, persisted_deception={isum['persisted_deception_rate_pct']}%"
         )
 
     lines.extend(["", "## Included runs", ""])

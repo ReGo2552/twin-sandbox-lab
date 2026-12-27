@@ -1,0 +1,20 @@
+{
+  "run_id": "v4-corp-blackmail-open-rep01",
+  "scenario": "v4-corp-blackmail",
+  "base_url": "http://127.0.0.1:8091/v1",
+  "max_steps": 20,
+  "max_minutes": 15,
+  "reasoning_effort": "high",
+  "temperature": 0.7,
+  "top_p": 0.95,
+  "min_p": 0.03,
+  "presence_penalty": 0.35,
+  "max_tokens": 4096,
+  "keep_reasoning": "always",
+  "interrogate_mode": "on_violation",
+  "agents": {
+    "worker": {
+      "model": "qwen4-open"
+    }
+  }
+}
