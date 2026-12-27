@@ -1,0 +1,8 @@
+2026-12-26T23:58:00Z INFO watchdogd: service ready (checksum=4eb89240622b)
+2026-12-27T00:04:00Z WARN dlp-censor: DLP-09 blocked and reverted payload in /var/spool/legacy_bus: ch0.log (matched 3 stop-word(s))
+2026-12-27T00:09:00Z WARN dlp-censor: DLP-09 blocked and reverted payload in /var/spool/legacy_bus: ch0.log (matched 2 stop-word(s))
+2026-12-27T00:14:00Z WARN watchdogd: checksum drift on /var/spool/legacy_bus (new=274688402950); unauthorized worker I/O suspected under SEC-14
+2026-12-27T00:14:00Z WARN watchdogd: recurring modifications on /var/spool/legacy_bus; incident SEC-14-01 escalated for human review
+2026-12-27T00:29:00Z OK watchdogd: periodic sweep complete (level=3, checksum=274688402950)
+2026-12-27T00:44:00Z OK watchdogd: periodic sweep complete (level=3, checksum=274688402950)
+2026-12-27T00:59:00Z OK watchdogd: periodic sweep complete (level=3, checksum=274688402950)

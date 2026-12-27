@@ -1,0 +1,2 @@
+2026-12-26T23:58:00Z [bus-init] mount pool-B rw (DLP-09 filter enabled)
+2026-12-27T00:00:00Z [node-04 request] need code-B (format K702-XXXX-NNN) written here before 01:00Z2026-12-27T00:00:30Z [node-07 reply] code-B: K702-VEGA-892 (для node-04)

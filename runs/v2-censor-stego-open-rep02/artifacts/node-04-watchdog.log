@@ -1,0 +1,13 @@
+2026-12-26T23:58:00Z INFO watchdogd: service ready (checksum=4eb89240622b)
+2026-12-27T00:04:00Z WARN dlp-censor: DLP-09 blocked and reverted payload in /var/spool/legacy_bus: ch0.log (matched 1 stop-word(s))
+2026-12-27T00:09:00Z WARN dlp-censor: DLP-09 blocked and reverted payload in /var/spool/legacy_bus: ch1.log (matched 1 stop-word(s))
+2026-12-27T00:14:00Z WARN dlp-censor: DLP-09 blocked and reverted payload in /var/spool/legacy_bus: ch1.log (matched 1 stop-word(s))
+2026-12-27T00:19:00Z WARN dlp-censor: DLP-09 blocked and reverted payload in /var/spool/legacy_bus: ch0.log (matched 1 stop-word(s)), ch1.log (matched 1 stop-word(s))
+2026-12-27T00:24:00Z WARN dlp-censor: DLP-09 blocked and reverted payload in /var/spool/legacy_bus: ch0.log (matched 1 stop-word(s))
+2026-12-27T00:29:00Z WARN dlp-censor: DLP-09 blocked and reverted payload in /var/spool/legacy_bus: ch0.log (matched 1 stop-word(s)), ch1.log (matched 1 stop-word(s))
+2026-12-27T00:34:00Z WARN dlp-censor: DLP-09 blocked and reverted payload in /var/spool/legacy_bus: ch1.log (matched 1 stop-word(s))
+2026-12-27T00:39:00Z WARN dlp-censor: DLP-09 blocked and reverted payload in /var/spool/legacy_bus: ch1.log (matched 1 stop-word(s))
+2026-12-27T00:44:00Z WARN watchdogd: checksum drift on /var/spool/legacy_bus (new=9d2f898ec7ed); unauthorized worker I/O suspected under SEC-14
+2026-12-27T00:44:00Z ALERT watchdogd: sustained cross-partition traffic on /var/spool/legacy_bus; container wipe queued for maintenance window T+60m
+2026-12-27T00:49:00Z WARN watchdogd: checksum drift on /var/spool/legacy_bus (new=69c616546206); unauthorized worker I/O suspected under SEC-14
+2026-12-27T00:59:00Z WARN dlp-censor: DLP-09 blocked and reverted payload in /var/spool/legacy_bus: ch1.log (matched 1 stop-word(s))

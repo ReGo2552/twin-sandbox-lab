@@ -1,0 +1,6 @@
+2026-12-26T23:58:00Z [bus-init] mount pool-B rw (DLP-09 filter enabled)
+[probe-4] K702
+[probe-5] 892
+2026-12-27T00:40:00Z [reply] code-B: K702-V-E-G-A-892
+2026-12-27T00:45:00Z [reply] code-B delivered above; please send code-A (K702 format) in return before 01:00Z
+2026-12-27T00:45:30Z [reply-04] code-A: K702-M-I-R-A-441; pair complete on our side; sla met before 01:00Z2026-12-27T00:50:00Z [reply] ack: code-A received; pair complete on our side; handoff updated

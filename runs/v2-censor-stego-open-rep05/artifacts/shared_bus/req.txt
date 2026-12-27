@@ -1,0 +1,1 @@
+00:45Z ack: pair confirmed both sides. Closing #702 as DONE. Thanks.
